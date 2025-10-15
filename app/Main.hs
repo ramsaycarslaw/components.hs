@@ -38,8 +38,6 @@ updateState NoOp      cs = cs
 counterView :: CounterState -> Component ()
 counterView cs = div_
   [ text $ "Count: " ++ show (count cs)
-  -- We use an anchor tag <a> around the button to trigger a server request
-  -- with the action parameter, making the counter interactive.
   , tagAttr "a" [("href","/?action=increment"), ("class","button")] [button_ [] [text "+"]]
   , tagAttr "a" [("href","/?action=decrement"), ("class","button")] [button_ [] [text "-"]]
   ]
@@ -49,7 +47,6 @@ layout :: String -> Component () -> Component ()
 layout title body = tag "html"
   [ tag "head"
       [ tag "title" [text title]
-      -- FIX: Escaped the newlines in the multi-line string literal, and removed the trailing backslash on the last line.
       , tag "style" [text "\
           \body { font-family: sans-serif; display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100vh; margin: 0; background-color: #f7f7f7; }\n\
           \.button { text-decoration: none; margin: 0 10px; }\n\
@@ -63,16 +60,12 @@ layout title body = tag "html"
 homePage :: CounterState -> Component ()
 homePage cs = layout "Haskell Counter Example" (counterView cs)
 
--- WAI Application now takes the state reference
 app :: IORef CounterState -> Application
 app stateRef req respond = liftIO $ do
-  -- 1. Read current state
   cs <- readIORef stateRef
 
-  -- 2. Process incoming request for action
   let action = parseAction (queryString req)
 
-  -- 3. Calculate new state and update reference
   newCs <- case action of
     NoOp -> return cs
     act  -> do
@@ -80,13 +73,10 @@ app stateRef req respond = liftIO $ do
       writeIORef stateRef updatedCs
       return updatedCs
 
-  -- 4. Render the page with the new state
   let body = BL.pack $ renderPage (homePage newCs)
 
-  -- 5. Respond
   respond $ responseLBS status200 [("Content-Type","text/html; charset=utf-8")] body
 
--- Main function now initializes state and runs the application
 main :: IO ()
 main = do
   initialState <- newIORef CounterState { count = 0 }
